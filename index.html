@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>廣告優化大師 - 數據監控系統</title>
+    <title>廣告優化大師 v4.7 - 數據監控系統</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- React & ReactDOM CDN -->
@@ -19,20 +19,38 @@
             -webkit-font-smoothing: antialiased;
             background-color: #f8fafc;
         }
-        /* 自定義捲軸樣式 */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
         ::-webkit-scrollbar-track { background: #f1f1f1; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
         
-        /* 燈號發光效果 */
-        .glow-red { box-shadow: 0 0 10px rgba(239, 68, 68, 0.6); }
-        .glow-green { box-shadow: 0 0 10px rgba(16, 185, 129, 0.6); }
+        .glow-red { box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
+        .glow-green { box-shadow: 0 0 12px rgba(16, 185, 129, 0.4); }
         
-        /* 動畫效果 */
-        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        .tooltip-chart {
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.2s;
+            position: absolute;
+            z-index: 50;
+            bottom: 125%;
+            right: 0;
+            pointer-events: none;
+        }
+        .has-tooltip:hover .tooltip-chart {
+            visibility: visible;
+            opacity: 1;
+        }
+        
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(5px); }
+            from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
         }
     </style>
@@ -43,63 +61,20 @@
     <script type="text/babel">
         const { useState, useMemo, useRef, useEffect, Fragment } = React;
 
-        // --- 功能圖示組件 (使用 SVG 確保佈署不依賴外部圖片) ---
-        const Icon = ({ name, size = 20, className = "" }) => {
+        // --- 功能圖示 ---
+        const Icon = ({ name, size = 18, className = "" }) => {
             const icons = {
-                dashboard: <path d="M3 3h7v9H3zm11 0h7v5h-7zm0 9h7v9h-7zm-11 11h7v-5H3z"/>,
-                users: (
-                    <Fragment>
-                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                    </Fragment>
-                ),
-                pin: (
-                    <Fragment>
-                        <path d="M15 5l-10 10"/><path d="M9 7l5 5-4 4-4-4 3-3z"/><path d="M15 5l4 4"/><path d="M19 9l-4 4"/><path d="M15 5l-3-3"/><path d="M19 9l3 3"/>
-                    </Fragment>
-                ),
-                search: (
-                    <Fragment>
-                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-                    </Fragment>
-                ),
-                calendar: (
-                    <Fragment>
-                        <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>
-                    </Fragment>
-                ),
-                external: (
-                    <Fragment>
-                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/>
-                    </Fragment>
-                ),
+                pin: <Fragment><path d="M15 5l-10 10"/><path d="M9 7l5 5-4 4-4-4 3-3z"/><path d="M15 5l4 4"/></Fragment>,
+                search: <Fragment><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></Fragment>,
+                calendar: <Fragment><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></Fragment>,
                 chevronDown: <path d="m6 9 6 6 6-6"/>,
-                chevronRight: <path d="m9 18 6-6-6-6"/>,
+                chevronLeft: <path d="m15 18-6-6 6-6"/>,
                 check: <polyline points="20 6 9 17 4 12"/>,
-                x: (
-                    <Fragment>
-                        <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-                    </Fragment>
-                ),
-                alert: (
-                    <Fragment>
-                        <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
-                    </Fragment>
-                ),
-                upRight: (
-                    <Fragment>
-                        <polyline points="7 7 17 7 17 17"/><line x1="7" x2="17" y1="17" y2="7"/>
-                    </Fragment>
-                ),
-                downRight: (
-                    <Fragment>
-                        <polyline points="7 17 17 17 17 7"/><line x1="7" x2="17" y1="7" y2="17"/>
-                    </Fragment>
-                ),
-                trending: (
-                    <Fragment>
-                        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
-                    </Fragment>
-                )
+                x: <Fragment><path d="M18 6 6 18"/><path d="m6 6 12 12"/></Fragment>,
+                sort: <Fragment><path d="M7 15l5 5 5-5"/><path d="M7 9l5-5 5 5"/></Fragment>,
+                trending: <Fragment><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></Fragment>,
+                user: <Fragment><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></Fragment>,
+                briefcase: <Fragment><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></Fragment>
             };
 
             return (
@@ -110,7 +85,7 @@
                     viewBox="0 0 24 24" 
                     fill="none" 
                     stroke="currentColor" 
-                    strokeWidth="2" 
+                    strokeWidth="2.5" 
                     strokeLinecap="round" 
                     strokeLinejoin="round" 
                     className={className}
@@ -120,58 +95,105 @@
             );
         };
 
-        // --- 多選下拉選單組件 ---
-        const MultiSelect = ({ label, options, selected, onChange, placeholder }) => {
-            const [isOpen, setIsOpen] = useState(false);
-            const dropdownRef = useRef(null);
+        // --- 走勢圖預覽 ---
+        const MiniLineChart = ({ color = "#3b82f6" }) => (
+            <div className="bg-slate-900 p-4 rounded-2xl border border-slate-700 w-52 shadow-2xl">
+                <p className="text-[10px] text-slate-400 mb-3 font-black uppercase tracking-widest text-center">近 7 日成效趨勢</p>
+                <svg viewBox="0 0 100 40" className="w-full h-14">
+                    <path d="M0,35 Q15,12 30,25 T60,8 T100,20" fill="none" stroke={color} strokeWidth="3" strokeLinejoin="round" />
+                    <circle cx="100" cy="20" r="3" fill={color} />
+                </svg>
+                <div className="flex justify-between mt-2 text-[9px] text-slate-500 font-bold uppercase">
+                    <span>D-7</span>
+                    <span>Today</span>
+                </div>
+            </div>
+        );
 
+        // --- 雙月日期選擇器 ---
+        const DateRangePicker = ({ range }) => {
+            const [isOpen, setIsOpen] = useState(false);
+            const ref = useRef(null);
             useEffect(() => {
-                const handleClickOutside = (e) => {
-                    if (dropdownRef.current && !dropdownRef.current.contains(e.target)) setIsOpen(false);
-                };
-                document.addEventListener('mousedown', handleClickOutside);
-                return () => document.removeEventListener('mousedown', handleClickOutside);
+                const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setIsOpen(false); };
+                document.addEventListener('mousedown', close);
+                return () => document.removeEventListener('mousedown', close);
             }, []);
 
-            const toggleOption = (opt) => {
-                const newSelected = selected.includes(opt) ? selected.filter(i => i !== opt) : [...selected, opt];
-                onChange(newSelected);
-            };
+            return (
+                <div className="relative" ref={ref}>
+                    <button onClick={() => setIsOpen(!isOpen)} className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-4 py-2 text-xs font-black text-slate-700 shadow-sm hover:border-blue-300 transition-all">
+                        <Icon name="calendar" size={16} className="text-blue-500" />
+                        {range.start} - {range.end}
+                    </button>
+                    {isOpen && (
+                        <div className="absolute right-0 z-50 mt-3 bg-white border border-slate-100 rounded-[2rem] shadow-2xl p-8 w-[600px] flex flex-col gap-6 animate-fade-in text-slate-900">
+                            <div className="flex gap-10 text-center">
+                                <div className="flex-1">
+                                    <p className="font-black text-sm mb-6 text-slate-800 tracking-tighter uppercase">2026 January</p>
+                                    <div className="calendar-grid text-[10px] font-black text-slate-300 mb-4 uppercase tracking-widest">
+                                        {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=><span key={d}>{d}</span>)}
+                                    </div>
+                                    <div className="calendar-grid gap-1">
+                                        {[...Array(31)].map((_, i) => (
+                                            <div key={i} className={`h-9 flex items-center justify-center rounded-xl text-xs font-black transition-all cursor-pointer ${i >= 15 && i <= 22 ? 'bg-blue-600 text-white shadow-lg' : 'hover:bg-slate-100 text-slate-700'}`}>
+                                                {i + 1}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="flex-1 border-l pl-10">
+                                    <p className="font-black text-sm mb-6 text-slate-800 tracking-tighter uppercase">2026 February</p>
+                                    <div className="calendar-grid text-[10px] font-black text-slate-300 mb-4 uppercase tracking-widest">
+                                        {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=><span key={d}>{d}</span>)}
+                                    </div>
+                                    <div className="calendar-grid gap-1 opacity-20">
+                                        {[...Array(28)].map((_, i) => (
+                                            <div key={i} className="h-9 flex items-center justify-center text-xs font-black rounded-xl text-slate-700">{i + 1}</div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="flex justify-between items-center pt-6 border-t border-slate-100">
+                                <span className="text-[11px] font-bold text-slate-400 italic">預設顯示最近 7 天之成效</span>
+                                <div className="flex gap-3">
+                                    <button onClick={() => setIsOpen(false)} className="px-5 py-2 text-xs font-black text-slate-400 hover:text-slate-900 transition-colors">取消</button>
+                                    <button onClick={() => setIsOpen(false)} className="px-8 py-2.5 bg-slate-900 text-white text-xs font-black rounded-full shadow-xl">確認日期</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
 
-            const isAll = selected.length === options.length && options.length > 0;
-            const toggleAll = () => onChange(isAll ? [] : [...options]);
-
-            const getDisplayText = () => {
-                if (selected.length === 0) return placeholder;
-                if (isAll) return `全部${label}`;
-                return selected.length === 1 ? selected[0] : `已選 ${selected.length} 項`;
-            };
+        // --- 多選組件 ---
+        const MultiSelect = ({ label, options, selected, onChange, placeholder }) => {
+            const [isOpen, setIsOpen] = useState(false);
+            const ref = useRef(null);
+            useEffect(() => {
+                const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setIsOpen(false); };
+                document.addEventListener('mousedown', close);
+                return () => document.removeEventListener('mousedown', close);
+            }, []);
 
             return (
-                <div className="relative" ref={dropdownRef}>
-                    <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{label}</span>
-                        <button onClick={() => setIsOpen(!isOpen)} className={`flex items-center justify-between gap-2 bg-white border ${selected.length > 0 ? 'border-blue-500 ring-2 ring-blue-50' : 'border-slate-200'} rounded-xl px-4 py-2.5 text-sm text-slate-700 min-w-[160px] hover:border-blue-300 transition-all shadow-sm`}>
-                            <span className="truncate max-w-[110px] font-bold">{getDisplayText()}</span>
-                            <Icon name="chevronDown" size={14} className={`text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                        </button>
-                    </div>
+                <div className="relative" ref={ref}>
+                    <button onClick={() => setIsOpen(!isOpen)} className={`flex items-center justify-between gap-3 bg-white border ${selected.length > 0 ? 'border-blue-500 ring-2 ring-blue-50' : 'border-slate-200'} rounded-2xl px-4 py-2 text-xs font-bold shadow-sm min-w-[150px] transition-all`}>
+                        <span className="truncate">{selected.length === 0 ? placeholder : selected.length === options.length ? `全部${label}` : `已選 ${selected.length} 項`}</span>
+                        <Icon name="chevronDown" size={12} className="text-slate-400" />
+                    </button>
                     {isOpen && (
-                        <div className="absolute z-40 mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-150">
-                            <div className="p-3 border-b border-slate-100 bg-slate-50/50">
-                                <label className="flex items-center gap-3 px-2 py-1.5 hover:bg-white rounded-lg cursor-pointer transition-colors">
-                                    <input type="checkbox" checked={isAll} onChange={toggleAll} className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
-                                    <span className="text-xs font-bold text-slate-700">全選所有項目</span>
-                                </label>
-                            </div>
-                            <div className="max-h-64 overflow-y-auto p-2 space-y-1">
+                        <div className="absolute z-50 mt-2 w-56 bg-white border border-slate-100 rounded-2xl shadow-2xl p-2 animate-fade-in">
+                            <label className="flex items-center gap-3 p-2 hover:bg-slate-50 rounded-xl cursor-pointer text-xs font-black border-b border-slate-50 mb-1">
+                                <input type="checkbox" checked={selected.length === options.length && options.length > 0} onChange={() => onChange(selected.length === options.length ? [] : [...options])} className="w-4 h-4 rounded border-slate-300 text-blue-600" /> 全選
+                            </label>
+                            <div className="max-h-60 overflow-y-auto space-y-1 p-1">
                                 {options.map(opt => (
-                                    <label key={opt} className={`flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all group ${selected.includes(opt) ? 'bg-blue-50' : 'hover:bg-slate-50'}`}>
-                                        <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${selected.includes(opt) ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white group-hover:border-blue-400'}`}>
-                                            {selected.includes(opt) && <Icon name="check" size={12} className="text-white stroke-[3]" />}
-                                        </div>
-                                        <input type="checkbox" className="hidden" checked={selected.includes(opt)} onChange={() => toggleOption(opt)} />
-                                        <span className={`text-sm ${selected.includes(opt) ? 'text-blue-700 font-bold' : 'text-slate-600 font-medium'}`}>{opt}</span>
+                                    <label key={opt} className={`flex items-center gap-3 p-2 hover:bg-blue-50 rounded-xl cursor-pointer text-xs font-bold transition-colors ${selected.includes(opt) ? 'text-blue-700 bg-blue-50' : 'text-slate-600'}`}>
+                                        <input type="checkbox" checked={selected.includes(opt)} onChange={() => {
+                                            onChange(selected.includes(opt) ? selected.filter(i => i !== opt) : [...selected, opt]);
+                                        }} className="w-4 h-4 rounded border-slate-300 text-blue-600" /> {opt}
                                     </label>
                                 ))}
                             </div>
@@ -181,284 +203,264 @@
             );
         };
 
-        // --- 主要應用程式邏輯 ---
+        // --- 主要應用程式 ---
         const App = () => {
-            const [activeTab, setActiveTab] = useState('PM'); // PM 或 OP 視角
+            const [view, setView] = useState('overview'); 
+            const [selectedClientDetail, setSelectedClientDetail] = useState(null);
             const [searchQuery, setSearchQuery] = useState('');
             const [selectedOPs, setSelectedOPs] = useState([]);
             const [selectedClients, setSelectedClients] = useState([]);
-            const [pinnedIds, setPinnedIds] = useState([]); // 存儲釘選的 ID
+            const [pinnedIds, setPinnedIds] = useState([]);
+            const [editingId, setEditingId] = useState(null);
+            const [sortConfig, setSortConfig] = useState({ key: null, direction: 'none' });
 
-            // 模擬數據
-            const pmData = useMemo(() => [
-                { id: 1, status: 'red', op: '王小明', client: '品牌 A 電商', target: 'ROAS 4.0', cumulative: '3.2', last7Days: '2.8', trend: 'down' },
-                { id: 2, status: 'red', op: '李小美', client: '品牌 B 旅遊', target: 'CPA $500', cumulative: '$520', last7Days: '$580', trend: 'up' },
-                { id: 3, status: 'green', op: '王小明', client: '品牌 C 遊戲', target: 'ROI 150%', cumulative: '180%', last7Days: '175', trend: 'stable' },
-                { id: 4, status: 'green', op: '張大華', client: '品牌 D 美妝', target: 'ROAS 3.5', cumulative: '3.8', last7Days: '3.9', trend: 'up' },
-                { id: 5, status: 'red', op: '李小美', client: '品牌 E 科技', target: 'ROAS 5.0', cumulative: '4.1', last7Days: '3.5', trend: 'down' },
-            ], []);
+            // 數據源
+            const [rawData, setRawData] = useState([
+                { id: 1, op: '王小明', client: '星宇航空', campaign: '2026_春季早鳥', audience: '旅遊愛好者', asset: '台北-大阪影片A', metric: 'ROAS', target: 5.0, cumulative: 3.2, last7Days: 2.8, spend: 152000 },
+                { id: 2, op: '王小明', client: '星宇航空', campaign: '2026_春季早鳥', audience: '親子出遊族', asset: '家庭套票圖B', metric: 'ROAS', target: 5.0, cumulative: 4.5, last7Days: 4.8, spend: 86000 },
+                { id: 3, op: '王小明', client: '星宇航空', campaign: '北美新航線', audience: '商務精英', asset: '商務艙體驗分享', metric: 'ROAS', target: 4.0, cumulative: 4.8, last7Days: 5.1, spend: 320000 },
+                { id: 5, op: '李小美', client: '耐吉官網', campaign: '新年運動季', audience: '運動鞋迷', asset: '全館8折圖片', metric: 'CPA', target: 200, cumulative: 258, last7Days: 245, spend: 48000 },
+                { id: 8, op: '林志穎', client: '特斯拉', campaign: 'Model Y 試駕', audience: '科技先鋒', asset: '自動駕駛影片', metric: 'CPC', target: 35, cumulative: 52, last7Days: 48, spend: 210000 },
+                { id: 11, op: '張大華', client: '資生堂', campaign: '抗老新品發表', audience: '熟齡女性', asset: '代言人精華片', metric: 'CTR', target: 0.02, cumulative: 0.025, last7Days: 0.022, spend: 89000 },
+                { id: 13, op: '林志穎', client: 'IKEA', campaign: '收納特輯', audience: '居家佈置族', asset: '小空間方案圖', metric: 'CPC', target: 12, cumulative: 10, last7Days: 11, spend: 65000 }
+            ]);
 
-            const opData = useMemo(() => [
-                { id: 101, status: 'red', op: '王小明', client: '品牌 A 電商', campaign: '2026_春季促銷', assetName: '影片A_15s', target: 'ROAS 4.0', cumulative: '3.2', assetPerformance: 'ROAS 1.5' },
-                { id: 102, status: 'red', op: '王小明', client: '品牌 A 電商', campaign: '2026_春季促銷', assetName: 'TA_興趣重疊', target: 'ROAS 4.0', cumulative: '3.2', assetPerformance: 'ROAS 1.8' },
-                { id: 103, status: 'green', op: '李小美', client: '品牌 B 旅遊', campaign: '品牌導流_全省', assetName: '靜態圖B', target: 'CPA $500', cumulative: '$520', assetPerformance: '$480' },
-                { id: 104, status: 'green', op: '王小明', client: '品牌 C 遊戲', campaign: '新職涯_Launch', assetName: '插畫_版位A', target: 'ROI 150%', cumulative: '180', assetPerformance: '210%' },
-                { id: 105, status: 'red', op: '李小美', client: '品牌 E 科技', campaign: '硬體展示_2026', assetName: '全圖_版位B', target: 'ROAS 5.0', cumulative: '4.1', assetPerformance: 'ROAS 2.1' },
-                { id: 106, status: 'green', op: '張大華', client: '品牌 D 美妝', campaign: '網紅合作企劃', assetName: '影片_KOL_A', target: 'ROAS 3.5', cumulative: '3.8', assetPerformance: '3.9' },
-            ], []);
+            const metricsList = ['ROAS', 'CPA', 'CTR', 'CPC', 'ROI', '轉換數'];
+            const allOPs = useMemo(() => [...new Set(rawData.map(d => d.op))], [rawData]);
+            const allClients = useMemo(() => [...new Set(rawData.map(d => d.client))], [rawData]);
 
-            const opOptions = useMemo(() => [...new Set(pmData.map(d => d.op))], [pmData]);
-            const clientOptions = useMemo(() => [...new Set(pmData.map(d => d.client))], [pmData]);
+            const overviewData = useMemo(() => {
+                const clients = {};
+                rawData.forEach(item => {
+                    if (!clients[item.client]) {
+                        clients[item.client] = { ...item };
+                    } else {
+                        clients[item.client].spend += item.spend;
+                        clients[item.client].cumulative = (clients[item.client].cumulative + item.cumulative) / 2;
+                        clients[item.client].last7Days = (clients[item.client].last7Days + item.last7Days) / 2;
+                    }
+                });
+                return Object.values(clients);
+            }, [rawData]);
 
-            // 切換釘選狀態
-            const togglePin = (id) => {
-                setPinnedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+            const displayData = useMemo(() => {
+                return view === 'overview' ? overviewData : rawData.filter(d => d.client === selectedClientDetail);
+            }, [view, overviewData, rawData, selectedClientDetail]);
+
+            // 取得詳情頁的 OP 名稱
+            const currentDetailOP = useMemo(() => {
+                if (view === 'detail') {
+                    return rawData.find(d => d.client === selectedClientDetail)?.op || "";
+                }
+                return "";
+            }, [view, rawData, selectedClientDetail]);
+
+            const togglePin = (id) => setPinnedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+            const updateTarget = (id, val) => {
+                const num = parseFloat(val);
+                setRawData(prev => prev.map(i => i.id === id ? { ...i, target: isNaN(num) ? 0 : num } : i));
+                setEditingId(null);
+            };
+            const updateMetric = (id, metric) => setRawData(prev => prev.map(i => i.id === id ? { ...i, metric } : i));
+
+            const requestSort = (key) => {
+                let dir = 'asc';
+                if (sortConfig.key === key && sortConfig.direction === 'asc') dir = 'desc';
+                else if (sortConfig.key === key && sortConfig.direction === 'desc') dir = 'none';
+                setSortConfig({ key, direction: dir });
             };
 
-            // 核心過濾與排序邏輯
-            const filteredData = useMemo(() => {
-                const raw = activeTab === 'PM' ? pmData : opData;
-                
-                // 1. 篩選
-                const filtered = raw.filter(item => {
-                    const searchLower = searchQuery.toLowerCase();
-                    const matchSearch = item.client.toLowerCase().includes(searchLower) || 
-                                       (item.op && item.op.toLowerCase().includes(searchLower)) || 
-                                       (item.campaign && item.campaign.toLowerCase().includes(searchLower));
+            const getStatusData = (item) => {
+                const target = item.target || 0.0001; 
+                const diff = (item.metric === 'CPA' || item.metric === 'CPC') 
+                    ? (target - item.cumulative) / target 
+                    : (item.cumulative - target) / target;
+                const safeDiff = isFinite(diff) ? diff : 0;
+                return { diff: (safeDiff * 100).toFixed(1) + '%', status: safeDiff < -0.1 ? 'red' : 'green', val: safeDiff };
+            };
+
+            const filteredAndSortedData = useMemo(() => {
+                let list = displayData.filter(item => {
+                    const s = searchQuery.toLowerCase();
+                    const matchSearch = (item.client || "").toLowerCase().includes(s) || (item.campaign || "").toLowerCase().includes(s);
                     const matchOP = selectedOPs.length === 0 || selectedOPs.includes(item.op);
                     const matchClient = selectedClients.length === 0 || selectedClients.includes(item.client);
                     return matchSearch && matchOP && matchClient;
                 });
 
-                // 2. 排序 (釘選 > 紅燈 > 其餘)
-                return [...filtered].sort((a, b) => {
-                    const aPinned = pinnedIds.includes(a.id);
-                    const bPinned = pinnedIds.includes(b.id);
-                    
-                    if (aPinned !== bPinned) return bPinned ? 1 : -1; // 釘選最優先
-                    if (a.status !== b.status) return a.status === 'red' ? -1 : 1; // 紅燈次優先
-                    return 0;
-                });
-            }, [activeTab, searchQuery, selectedOPs, selectedClients, pinnedIds, pmData, opData]);
+                if (sortConfig.direction !== 'none') {
+                    list.sort((a, b) => {
+                        const vA = a[sortConfig.key] || 0;
+                        const vB = b[sortConfig.key] || 0;
+                        return sortConfig.direction === 'asc' ? vA - vB : vB - vA;
+                    });
+                } else {
+                    list.sort((a, b) => {
+                        const aP = pinnedIds.includes(a.id), bP = pinnedIds.includes(b.id);
+                        if (aP !== bP) return bP ? 1 : -1;
+                        const sA = getStatusData(a), sB = getStatusData(b);
+                        if (sA.status !== sB.status) return sA.status === 'red' ? -1 : 1;
+                        if (sA.status === 'red') return sA.val - sB.val;
+                        return 0;
+                    });
+                }
+                return list;
+            }, [displayData, searchQuery, selectedOPs, selectedClients, pinnedIds, sortConfig]);
 
-            const handleReset = () => {
-                setSearchQuery('');
-                setSelectedOPs([]);
-                setSelectedClients([]);
-            };
+            const handleEnterDetail = (clientName) => { setSelectedClientDetail(clientName); setView('detail'); handleReset(); };
+            const handleReset = () => { setSearchQuery(''); setSelectedOPs([]); setSelectedClients([]); };
 
             return (
-                <div className="min-h-screen bg-slate-50 flex">
-                    {/* Sidebar 側邊導覽列 */}
-                    <aside className="w-72 bg-slate-900 text-white hidden lg:flex flex-col p-8 sticky top-0 h-screen shadow-2xl z-20">
-                        <div className="flex items-center gap-4 mb-16">
-                            <div className="bg-gradient-to-tr from-blue-600 to-indigo-500 p-2.5 rounded-2xl shadow-xl shadow-blue-500/20">
-                                <Icon name="trending" size={28} className="text-white" />
+                <div className="min-h-screen flex bg-slate-50 overflow-hidden">
+                    {/* Sidebar 側邊欄 */}
+                    <aside className="w-20 lg:w-64 bg-slate-900 flex flex-col p-6 text-white sticky top-0 h-screen shadow-2xl z-30 shrink-0">
+                        <div className="flex items-center gap-3 mb-10">
+                            <div className="bg-gradient-to-tr from-blue-600 to-indigo-500 p-2 rounded-xl">
+                                <Icon name="trending" size={24} />
                             </div>
-                            <h1 className="text-2xl font-black uppercase tracking-tighter italic">AD Master</h1>
+                            <h1 className="hidden lg:block text-xl font-black italic tracking-tighter uppercase">AD Master</h1>
                         </div>
-                        
-                        <nav className="space-y-3 flex-1">
-                            <button 
-                                onClick={() => {setActiveTab('PM'); handleReset();}} 
-                                className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'PM' ? 'bg-blue-600 shadow-lg shadow-blue-600/30 text-white font-bold scale-105' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
-                            >
-                                <Icon name="dashboard" size={22} /> <span>PM 績效管理</span>
-                            </button>
-                            <button 
-                                onClick={() => {setActiveTab('OP'); handleReset();}} 
-                                className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'OP' ? 'bg-blue-600 shadow-lg shadow-blue-600/30 text-white font-bold scale-105' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
-                            >
-                                <Icon name="users" size={22} /> <span>OP 執行詳細</span>
-                            </button>
-                        </nav>
-
-                        <div className="p-6 bg-slate-800/40 rounded-[2rem] border border-slate-700/50 text-[11px] text-slate-300 leading-relaxed shadow-inner">
-                            <div className="flex items-center gap-2 mb-3 font-black uppercase text-blue-400 tracking-widest">
-                                <Icon name="alert" size={14} /> 自動排序邏輯
+                        <div className="space-y-4 flex-1">
+                            <div className="p-4 bg-slate-800/40 rounded-2xl border border-slate-700 hidden lg:block">
+                                <p className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-2">排序邏輯</p>
+                                <ul className="text-[10px] text-slate-400 space-y-2 font-bold leading-tight">
+                                    <li>1. 釘選最優先</li>
+                                    <li>2. 紅燈負達成次之</li>
+                                </ul>
                             </div>
-                            <ol className="space-y-2 opacity-90">
-                                <li className="flex gap-2"><span>1.</span> <strong className="text-white underline underline-offset-2">釘選項目</strong> (手動置頂)</li>
-                                <li className="flex gap-2"><span>2.</span> <strong className="text-red-400">紅燈異常</strong> (系統自動偵測)</li>
-                                <li className="flex gap-2"><span>3.</span> <strong>綠燈項目</strong> (成效達標)</li>
-                            </ol>
                         </div>
                     </aside>
 
-                    {/* Main Content 主內容區 */}
+                    {/* Main Content 主內容 */}
                     <main className="flex-1 flex flex-col h-screen overflow-hidden">
-                        {/* Header 頂部篩選器 */}
-                        <header className="bg-white/90 backdrop-blur-md border-b border-slate-200 px-10 py-8 z-10 sticky top-0">
-                            <div className="flex justify-between items-start mb-8">
-                                <div>
-                                    <h2 className="text-3xl font-black text-slate-900 tracking-tight mb-1">
-                                        {activeTab === 'PM' ? 'PM 績效監控看板' : 'OP 素材優化細節'}
-                                    </h2>
-                                    <p className="text-slate-500 font-bold text-sm">
-                                        {activeTab === 'PM' ? '快速定位異常 OP 與品牌狀況' : '分析特定 Campaign 與素材成效'}
-                                    </p>
-                                </div>
-                                <div className="flex items-center gap-3 bg-slate-100/80 px-5 py-2.5 rounded-2xl text-xs font-black text-slate-600 border border-slate-200 shadow-sm">
-                                    <Icon name="calendar" size={16} className="text-slate-400" />
-                                    <span>2026/01/16 - 01/22</span>
-                                </div>
-                            </div>
-
-                            <div className="flex flex-wrap items-end gap-6">
-                                <div className="flex flex-col gap-2">
-                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">關鍵字搜尋</span>
-                                    <div className="relative">
-                                        <Icon name="search" size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                                        <input 
-                                            type="text" 
-                                            value={searchQuery} 
-                                            onChange={e => setSearchQuery(e.target.value)} 
-                                            placeholder="品牌 / 優化師 / Campaign..." 
-                                            className="pl-12 pr-6 py-3 bg-slate-100/50 border-2 border-transparent rounded-2xl text-sm w-72 outline-none focus:bg-white focus:border-blue-500 transition-all font-bold shadow-sm" 
-                                        />
+                        {/* Header */}
+                        <header className="bg-white border-b px-8 py-3 z-20 shrink-0 shadow-sm">
+                            <div className="flex justify-between items-center mb-3">
+                                <div className="flex items-center gap-4">
+                                    {view === 'detail' && (
+                                        <button onClick={() => setView('overview')} className="p-2 bg-slate-100 rounded-xl hover:bg-slate-200 transition-all">
+                                            <Icon name="chevronLeft" size={20} className="text-slate-600" />
+                                        </button>
+                                    )}
+                                    <div>
+                                        <h2 className="text-xl font-black text-slate-900 tracking-tight">
+                                            {view === 'overview' ? '廣告成效監控總表' : '客戶廣告成效詳情'}
+                                        </h2>
                                     </div>
                                 </div>
+                                <DateRangePicker range={{start: '01/27', end: 'TODAY'}} />
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-6">
+                                <div className="relative">
+                                    <Icon name="search" size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                    <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="關鍵字搜尋..." className="pl-9 pr-4 py-1.5 bg-slate-100 border-none rounded-xl text-xs w-48 focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all outline-none" />
+                                </div>
                                 
-                                <MultiSelect label="優化師 (OP)" options={opOptions} selected={selectedOPs} onChange={setSelectedOPs} placeholder="多選優化師" />
-                                <MultiSelect label="客戶品牌" options={clientOptions} selected={selectedClients} onChange={setSelectedClients} placeholder="多選品牌客戶" />
-                                
-                                {(searchQuery || selectedOPs.length > 0 || selectedClients.length > 0) && (
-                                    <button 
-                                        onClick={handleReset} 
-                                        className="mb-1 bg-red-50 text-red-600 text-[10px] font-black uppercase px-5 py-3.5 rounded-2xl hover:bg-red-100 transition-all flex items-center gap-2 active:scale-95 shadow-sm"
-                                    >
-                                        <Icon name="x" size={14} /> 清除全部篩選
+                                {view === 'overview' ? (
+                                    <Fragment>
+                                        <MultiSelect label="優化師" options={allOPs} selected={selectedOPs} onChange={setSelectedOPs} placeholder="所有成員" />
+                                        <MultiSelect label="客戶" options={allClients} selected={selectedClients} onChange={setSelectedClients} placeholder="所有客戶" />
+                                    </Fragment>
+                                ) : (
+                                    <div className="flex items-center gap-3 animate-fade-in">
+                                        <div className="flex items-center gap-2 bg-blue-50 border border-blue-100 rounded-2xl px-4 py-1.5 shadow-sm">
+                                            <Icon name="user" size={14} className="text-blue-500" />
+                                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mr-1">優化師</span>
+                                            <span className="text-xs font-bold text-blue-700">{currentDetailOP}</span>
+                                        </div>
+                                        <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-100 rounded-2xl px-4 py-1.5 shadow-sm">
+                                            <Icon name="briefcase" size={14} className="text-indigo-500" />
+                                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mr-1">客戶名稱</span>
+                                            <span className="text-xs font-bold text-indigo-700">{selectedClientDetail}</span>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {(searchQuery || (view === 'overview' && (selectedOPs.length > 0 || selectedClients.length > 0))) && (
+                                    <button onClick={handleReset} className="text-red-500 hover:underline text-[10px] font-black uppercase flex items-center gap-1">
+                                        <Icon name="x" size={12} /> 清除篩選
                                     </button>
                                 )}
                             </div>
                         </header>
 
                         {/* Table 表格內容 */}
-                        <div className="flex-1 overflow-auto p-10 bg-slate-50/50">
-                            <div className="bg-white rounded-[2.5rem] shadow-2xl shadow-slate-200/60 border border-slate-200 overflow-hidden">
-                                <div className="px-10 py-5 bg-slate-50/80 border-b border-slate-100 flex justify-between items-center">
-                                    <div className="flex items-center gap-3">
-                                        <span className="text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50 px-3 py-1.5 rounded-full border border-indigo-100">
-                                            Priority: Pinned &gt; Red &gt; Green
-                                        </span>
-                                    </div>
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                                        顯示結果：{filteredData.length} 筆
-                                    </span>
-                                </div>
-                                
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-left border-collapse min-w-[1000px]">
-                                        <thead>
-                                            <tr className="text-[10px] font-black uppercase text-slate-400 tracking-[0.25em] border-b border-slate-100">
-                                                <th className="px-10 py-8 w-24 text-center">燈號</th>
-                                                {activeTab === 'PM' && <th className="px-6 py-8">優化師</th>}
-                                                <th className="px-6 py-8">客戶品牌</th>
-                                                {activeTab === 'OP' && <th className="px-6 py-8">Campaign 標題</th>}
-                                                {activeTab === 'OP' && <th className="px-6 py-8">素材 / TA 細節</th>}
-                                                <th className="px-6 py-8">理想標竿</th>
-                                                <th className="px-6 py-8">期間累積</th>
-                                                <th className={`px-10 py-8 ${activeTab === 'PM' ? 'text-blue-700 bg-blue-50/50' : ''}`}>
-                                                    {activeTab === 'PM' ? '近 7 天趨勢' : '單項成效'}
-                                                </th>
-                                                {activeTab === 'PM' && <th className="px-8 py-8 text-center">狀態指標</th>}
+                        <div className="flex-1 overflow-hidden p-6 bg-slate-50/50">
+                            <div className="bg-white rounded-[2rem] shadow-2xl border border-slate-200 overflow-hidden h-full flex flex-col animate-fade-in">
+                                <div className="overflow-x-auto overflow-y-auto flex-1">
+                                    <table className="w-full text-left border-collapse min-w-[1300px]">
+                                        <thead className="sticky top-0 z-10">
+                                            <tr className="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] border-b border-slate-100 bg-slate-50/80 backdrop-blur">
+                                                <th className="px-6 py-4 w-20 text-center">燈號</th>
+                                                {view === 'overview' && <th className="px-6 py-4">優化師</th>}
+                                                {view === 'overview' && <th className="px-6 py-4">客戶名稱</th>}
+                                                {view === 'detail' && <th className="px-6 py-4">Campaign 名稱</th>}
+                                                {view === 'detail' && <th className="px-6 py-4">受眾 (TA)</th>}
+                                                {view === 'detail' && <th className="px-6 py-4">素材</th>}
+                                                <th className="px-6 py-4">監測指標</th>
+                                                <th className="px-6 py-4 text-center whitespace-nowrap">目標值 <button onClick={() => requestSort('target')} className={`ml-1 ${sortConfig.key === 'target' ? 'text-blue-600' : ''}`}><Icon name="sort" size={10}/></button></th>
+                                                <th className="px-6 py-4 text-center whitespace-nowrap">期間累積 <button onClick={() => requestSort('cumulative')} className={`ml-1 ${sortConfig.key === 'cumulative' ? 'text-blue-600' : ''}`}><Icon name="sort" size={10}/></button></th>
+                                                <th className="px-6 py-4 text-center whitespace-nowrap">近七日成效 <button onClick={() => requestSort('last7Days')} className={`ml-1 ${sortConfig.key === 'last7Days' ? 'text-blue-600' : ''}`}><Icon name="sort" size={10}/></button></th>
+                                                <th className="px-6 py-4 text-center whitespace-nowrap">廣告花費 <button onClick={() => requestSort('spend')} className={`ml-1 ${sortConfig.key === 'spend' ? 'text-blue-600' : ''}`}><Icon name="sort" size={10}/></button></th>
+                                                <th className="px-10 py-4 text-right">績效狀態</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100">
-                                            {filteredData.length > 0 ? filteredData.map(item => {
+                                        <tbody className="divide-y divide-slate-50">
+                                            {filteredAndSortedData.map(item => {
                                                 const isPinned = pinnedIds.includes(item.id);
+                                                const perf = getStatusData(item);
                                                 return (
-                                                    <tr key={item.id} className={`group transition-all duration-300 ${isPinned ? 'bg-indigo-50/40 hover:bg-indigo-100/50' : 'hover:bg-slate-50/80'} fade-in`}>
-                                                        <td className="px-10 py-6 text-center">
-                                                            <div className={`w-4 h-4 rounded-full mx-auto border-4 border-white transition-all duration-500 group-hover:scale-125 ${item.status === 'red' ? 'bg-red-500 glow-red' : 'bg-emerald-500 glow-green'}`} />
+                                                    <tr key={item.id} className={`group transition-all duration-300 ${isPinned ? 'bg-indigo-50/40' : 'hover:bg-slate-50/50'}`}>
+                                                        <td className="px-6 py-4 text-center">
+                                                            <div className={`w-3.5 h-3.5 rounded-full mx-auto border-2 border-white shadow-sm ${perf.status === 'red' ? 'bg-red-500 glow-red' : 'bg-emerald-500 glow-green'}`} />
                                                         </td>
-                                                        
-                                                        {activeTab === 'PM' && (
-                                                            <td className="px-6 py-6">
-                                                                <span className="text-sm font-bold text-slate-800 bg-slate-100 px-2 py-1 rounded">{item.op}</span>
+                                                        {view === 'overview' && <td className="px-6 py-4 font-bold text-slate-500 text-xs">{item.op}</td>}
+                                                        {view === 'overview' && (
+                                                            <td className="px-6 py-4">
+                                                                <button onClick={() => handleEnterDetail(item.client)} className="text-sm font-black text-blue-600 hover:text-blue-800 transition-colors underline decoration-blue-100">
+                                                                    {item.client}
+                                                                </button>
                                                             </td>
                                                         )}
-                                                        
-                                                        <td className="px-6 py-6">
-                                                            <button 
-                                                                onClick={() => { 
-                                                                    if(activeTab === 'PM') { 
-                                                                        setSelectedClients([item.client]); 
-                                                                        setActiveTab('OP'); 
-                                                                    }
-                                                                }}
-                                                                className={`text-sm font-black transition-all ${activeTab === 'PM' ? 'text-blue-600 hover:text-blue-800 underline underline-offset-8 decoration-2 decoration-blue-200' : 'text-slate-900'}`}
-                                                            >
-                                                                {item.client}
-                                                            </button>
-                                                        </td>
-
-                                                        {activeTab === 'OP' && (
-                                                            <td className="px-6 py-6">
+                                                        {view === 'detail' && (
+                                                            <td className="px-6 py-4">
                                                                 <div className="flex items-center gap-3">
-                                                                    <button 
-                                                                        onClick={() => togglePin(item.id)} 
-                                                                        className={`p-2 rounded-xl transition-all duration-300 ${isPinned ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'bg-slate-100 text-slate-400 opacity-0 group-hover:opacity-100 hover:bg-slate-200 hover:text-indigo-600 active:scale-90'}`}
-                                                                    >
-                                                                        <Icon name="pin" size={14} className={isPinned ? "fill-current" : ""} />
+                                                                    <button onClick={() => togglePin(item.id)} className={`p-1 rounded-lg transition-all ${isPinned ? 'bg-blue-600 text-white shadow-lg' : 'bg-slate-100 text-slate-400 opacity-0 group-hover:opacity-100 hover:bg-slate-200'}`}>
+                                                                        <Icon name="pin" size={12} className={isPinned ? 'fill-current' : ''} />
                                                                     </button>
-                                                                    <span className={`text-sm font-black ${isPinned ? 'text-indigo-700' : 'text-slate-700'}`}>{item.campaign}</span>
+                                                                    <span className="text-xs font-black text-slate-800">{item.campaign}</span>
                                                                 </div>
                                                             </td>
                                                         )}
-
-                                                        {activeTab === 'OP' && (
-                                                            <td className="px-6 py-6">
-                                                                <span className="bg-slate-100 border border-slate-200/50 px-3 py-1 rounded-full text-[11px] font-bold text-slate-500 tracking-tight inline-block shadow-sm">
-                                                                    {item.assetName}
-                                                                </span>
-                                                            </td>
-                                                        )}
-
-                                                        <td className="px-6 py-6 text-xs font-mono text-slate-400 font-bold italic">{item.target}</td>
-                                                        
-                                                        <td className="px-6 py-6 font-mono text-sm font-black text-slate-700">{item.cumulative}</td>
-                                                        
-                                                        <td className={`px-10 py-6 font-black font-mono text-sm ${item.status === 'red' ? 'text-red-600' : 'text-slate-900'}`}>
-                                                            <div className="flex items-center justify-between">
-                                                                <span className="text-base">{activeTab === 'PM' ? item.last7Days : item.assetPerformance}</span>
-                                                                {activeTab === 'OP' && (
-                                                                    <button className="p-2 bg-blue-50 text-blue-600 rounded-xl opacity-0 group-hover:opacity-100 hover:scale-110 hover:bg-blue-600 hover:text-white transition-all shadow-sm">
-                                                                        <Icon name="external" size={14} />
-                                                                    </button>
-                                                                )}
+                                                        {view === 'detail' && <td className="px-6 py-4 text-[10px] font-bold text-slate-500 bg-slate-50 px-2 py-1 rounded truncate max-w-[120px]">{item.audience}</td>}
+                                                        {view === 'detail' && <td className="px-6 py-4 text-[10px] font-medium text-slate-500 truncate max-w-[120px] italic">{item.asset}</td>}
+                                                        <td className="px-6 py-4">
+                                                            <select value={item.metric} onChange={(e) => updateMetric(item.id, e.target.value)} className="bg-slate-100 border-none rounded-xl px-2 py-1 text-[10px] font-black text-slate-600 outline-none cursor-pointer hover:bg-slate-200 transition-colors">
+                                                                {metricsList.map(m => <option key={m} value={m}>{m}</option>)}
+                                                            </select>
+                                                        </td>
+                                                        <td className="px-6 py-4 text-center">
+                                                            {editingId === item.id ? (
+                                                                <input autoFocus onBlur={(e) => updateTarget(item.id, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && updateTarget(item.id, e.target.value)} defaultValue={item.target} className="w-20 bg-white border-2 border-blue-500 rounded-lg px-2 py-1 text-xs font-black outline-none" />
+                                                            ) : (
+                                                                <div onClick={() => setEditingId(item.id)} className="text-xs font-black text-slate-700 font-mono cursor-pointer border-b border-dashed border-slate-300">{item.target}</div>
+                                                            )}
+                                                        </td>
+                                                        <td className="px-6 py-4 font-mono text-xs font-black text-slate-800 text-center">{item.cumulative.toFixed(2)}</td>
+                                                        <td className="px-6 py-4 font-mono text-xs font-black text-blue-600 text-center">{item.last7Days.toFixed(2)}</td>
+                                                        <td className="px-6 py-4 font-mono text-[11px] font-bold text-slate-400 text-center">${Math.round(item.spend).toLocaleString()}</td>
+                                                        <td className="px-10 py-4 text-right relative">
+                                                            <div className={`has-tooltip inline-block font-black font-mono text-[14px] ${perf.status === 'red' ? 'text-red-500' : 'text-emerald-500'} cursor-help transition-all group-hover:scale-110`}>
+                                                                {perf.val > 0 ? '+' : ''}{perf.diff}
+                                                                <div className="tooltip-chart shadow-2xl">
+                                                                    <MiniLineChart color={perf.status === 'red' ? '#ef4444' : '#10b981'} />
+                                                                </div>
                                                             </div>
                                                         </td>
-
-                                                        {activeTab === 'PM' && (
-                                                            <td className="px-8 py-6 text-center">
-                                                                <div className="flex justify-center transition-transform duration-500 group-hover:scale-110">
-                                                                    {item.trend === 'down' ? (
-                                                                        <div className="w-10 h-10 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center shadow-inner">
-                                                                            <Icon name="downRight" size={20} />
-                                                                        </div>
-                                                                    ) : item.trend === 'up' ? (
-                                                                        <div className="w-10 h-10 bg-emerald-50 text-emerald-500 rounded-2xl flex items-center justify-center shadow-inner">
-                                                                            <Icon name="upRight" size={20} />
-                                                                        </div>
-                                                                    ) : (
-                                                                        <div className="w-6 h-1.5 bg-slate-200 rounded-full" />
-                                                                    )}
-                                                                </div>
-                                                            </td>
-                                                        )}
                                                     </tr>
                                                 );
-                                            }) : (
-                                                <tr>
-                                                    <td colSpan={10} className="px-10 py-32 text-center bg-slate-50/30">
-                                                        <div className="flex flex-col items-center gap-4 opacity-30">
-                                                            <Icon name="search" size={64} />
-                                                            <p className="text-xl font-black italic tracking-widest uppercase">No Records Found</p>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            )}
+                                            })}
                                         </tbody>
                                     </table>
                                 </div>
@@ -469,7 +471,6 @@
             );
         };
 
-        // --- 渲染到 DOM ---
         const root = ReactDOM.createRoot(document.getElementById('root'));
         root.render(<App />);
     </script>
